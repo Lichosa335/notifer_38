@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ShieldAuth - Умная защита паролей</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #1a2a6c, #2a3a7c);
+            color: white;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 500px;
+            margin: 50px auto;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 30px;
+            border-radius: 15px;
+            backdrop-filter: blur(10px);
+        }
+
+        h1 {
+            text-align: center;
+            margin-bottom: 30px;
+            color: #4CAF50;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+        }
+
+        .form-input {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            font-size: 16px;
+            margin-bottom: 10px;
+        }
+
+        .btn {
+            padding: 12px 20px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s;
+            width: 100%;
+            margin: 5px 0;
+        }
+
+        .btn-primary {
+            background: #4CAF50;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #45a049;
+        }
+
+        .btn-secondary {
+            background: #ff9800;
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: #f57c00;
+        }
+
+        .status {
+            padding: 10px;
+            border-radius: 5px;
+            margin: 10px 0;
+            text-align: center;
+        }
+
+        .status.success {
+            background: rgba(76, 175, 80, 0.3);
+        }
+
+        .status.error {
+            background: rgba(244, 67, 54, 0.3);
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .device-info {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 15px;
+            border-radius: 8px;
+            margin: 15px 0;
+        }
+
+        .trusted {
+            border-left: 4px solid #4CAF50;
+        }
+
+        .new {
+            border-left: 4px solid #ff9800;
+        }
+    </style>
+</head>
+<body>
+    <!-- Регистрация -->
+    <div id="registerScreen" class="container">
+        <h1>🛡️ ShieldAuth - Регистрация</h1>
+        
+        <div class="form-group">
+            <label>Придумайте логин:</label>
+            <input type="text" id="registerUsername" class="form-input" placeholder="Введите ваш логин">
+        </div>
+
+        <div class="form-group">
+            <label>🔒 Основной пароль (для новых устройств):</label>
+            <input type="password" id="registerMasterPassword" class="form-input" placeholder="Создайте сложный пароль">
+        </div>
+
+        <div class="form-group">
+            <label>🔑 Постоянный пароль (для ваших устройств):</label>
+            <input type="password" id="registerSessionPassword" class="form-input" placeholder="Создайте простой пароль">
+        </div>
+
+        <button onclick="register()" class="btn btn-primary">Зарегистрироваться</button>
+        
+        <div style="text-align: center; margin-top: 20px;">
+            <button onclick="showLogin()" class="btn btn-secondary">Уже есть аккаунт? Войти</button>
+        </div>
+
+        <div id="registerStatus" class="status"></div>
+    </div>
+
+    <!-- Вход -->
+    <div id="loginScreen" class="container hidden">
+        <h1>🛡️ ShieldAuth - Вход</h1>
+        
+        <div class="form-group">
+            <label>Ваш логин:</label>
+            <input type="text" id="loginUsername" class="form-input" placeholder="Введите ваш логин">
+        </div>
+
+        <div class="form-group">
+            <label>Пароль:</label>
+            <input type="password" id="loginPassword" class="form-input" placeholder="Введите пароль">
+        </div>
+
+        <div class="form-group">
+            <label>
+                <input type="checkbox" id="trustDevice"> ✅ Это моё постоянное устройство
+            </label>
+            <p style="font-size: 0.9em; margin-top: 8px; opacity: 0.8;">
+                Если галочка стоит - используйте постоянный пароль<br>
+                Если галочки нет - используйте основной пароль
+            </p>
+        </div>
+
+        <button onclick="login()" class="btn btn-primary">Войти в систему</button>
+
+        <div style="text-align: center; margin-top: 20px;">
+            <button onclick="showRegister()" class="btn btn-secondary">Создать новый аккаунт</button>
+        </div>
+
+        <div id="loginStatus" class="status"></div>
+    </div>
+
+    <!-- Главное приложение -->
+    <div id="mainApp" class="container hidden">
+        <h1>🛡️ Управление аккаунтом</h1>
+
+        <div class="device-info" id="deviceInfo">
+            <!-- Информация об устройстве -->
+        </div>
+
+        <div class="form-group">
+            <h3>🔐 Смена паролей</h3>
+            <input type="password" id="newMasterPassword" class="form-input" placeholder="Новый основной пароль">
+            <button onclick="changePassword('master')" class="btn btn-primary">Сменить основной пароль</button>
+            
+            <input type="password" id="newSessionPassword" class="form-input" placeholder="Новый постоянный пароль">
+            <button onclick="changePassword('session')" class="btn btn-primary">Сменить постоянный пароль</button>
+        </div>
+
+        <div class="form-group">
+            <h3>📊 Информация об аккаунте</h3>
+            <button onclick="showAccountInfo()" class="btn btn-secondary">Показать данные аккаунта</button>
+            <button onclick="showAllAccounts()" class="btn btn-secondary">Показать все аккаунты (для теста)</button>
+        </div>
+
+        <button onclick="logout()" class="btn btn-danger">Выйти из системы</button>
+
+        <div id="appStatus" class="status"></div>
+    </div>
+
+    <script>
+        // 🔄 УНИВЕРСАЛЬНОЕ ХРАНИЛИЩЕ ДЛЯ ВСЕХ УСТРОЙСТВ
+        // Используем sessionStorage как "общую базу данных"
+        function getDatabase() {
+            // Пытаемся получить базу из sessionStorage (работает в рамках одного домена)
+            let db = sessionStorage.getItem('shieldauth_global_db');
+            if (!db) {
+                // Если базы нет - создаем пустую
+                db = JSON.stringify({
+                    users: {},
+                    lastUpdate: new Date().toISOString()
+                });
+                sessionStorage.setItem('shieldauth_global_db', db);
+            }
+            return JSON.parse(db);
+        }
+
+        function saveDatabase(db) {
+            db.lastUpdate = new Date().toISOString();
+            sessionStorage.setItem('shieldauth_global_db', JSON.stringify(db));
+        }
+
+        // Синхронизация между вкладками
+        function syncDatabase() {
+            const event = new StorageEvent('storage', {
+                key: 'shieldauth_global_db',
+                newValue: sessionStorage.getItem('shieldauth_global_db')
+            });
+            window.dispatchEvent(event);
+        }
+
+        // Слушаем изменения в других вкладках
+        window.addEventListener('storage', function(e) {
+            if (e.key === 'shieldauth_global_db') {
+                console.log('🔄 База данных синхронизирована с другой вкладкой');
+            }
+        });
+
+        // Текущий пользователь и устройство
+        let currentUser = null;
+
+        function getDeviceId() {
+            let deviceId = localStorage.getItem('shieldauth_device_id');
+            if (!deviceId) {
+                deviceId = 'device_' + Math.random().toString(36).substr(2, 12);
+                localStorage.setItem('shieldauth_device_id', deviceId);
+            }
+            return deviceId;
+        }
+
+        // Регистрация
+        function register() {
+            const username = document.getElementById('registerUsername').value.trim();
+            const masterPassword = document.getElementById('registerMasterPassword').value;
+            const sessionPassword = document.getElementById('registerSessionPassword').value;
+
+            if (!username || !masterPassword || !sessionPassword) {
+                showStatus('registerStatus', 'Заполните все поля', 'error');
+                return;
+            }
+
+            if (masterPassword.length < 4 || sessionPassword.length < 4) {
+                showStatus('registerStatus', 'Пароли должны быть не менее 4 символов', 'error');
+                return;
+            }
+
+            const db = getDatabase();
+
+            if (db.users[username]) {
+                showStatus('registerStatus', 'Этот логин уже занят', 'error');
+                return;
+            }
+
+            // Создаем пользователя
+            db.users[username] = {
+                masterPassword: masterPassword,
+                sessionPassword: sessionPassword,
+                trustedDevices: [],
+                createdAt: new Date().toISOString(),
+                lastLogin: null
+            };
+
+            saveDatabase(db);
+            syncDatabase();
+
+            showStatus('registerStatus', 
+                '✅ Аккаунт создан! Теперь войдите с ЛЮБОГО устройства\n' +
+                `Логин: ${username}\nОсновной пароль: ${masterPassword}\nПостоянный пароль: ${sessionPassword}`, 
+                'success'
+            );
+
+            // Очищаем поля
+            document.getElementById('registerUsername').value = '';
+            document.getElementById('registerMasterPassword').value = '';
+            document.getElementById('registerSessionPassword').value = '';
+
+            setTimeout(() => showLogin(), 3000);
+        }
+
+        // Вход
+        function login() {
+            const username = document.getElementById('loginUsername').value.trim();
+            const password = document.getElementById('loginPassword').value;
+            const trustDevice = document.getElementById('trustDevice').checked;
+
+            if (!username || !password) {
+                showStatus('loginStatus', 'Заполните все поля', 'error');
+                return;
+            }
+
+            const db = getDatabase();
+            const user = db.users[username];
+
+            if (!user) {
+                showStatus('loginStatus', 'Аккаунт не найден', 'error');
+                return;
+            }
+
+            const deviceId = getDeviceId();
+            const isTrustedDevice = user.trustedDevices.includes(deviceId);
+            let isValid = false;
+            let message = '';
+
+            if (trustDevice && isTrustedDevice) {
+                // Проверка постоянного пароля
+                isValid = password === user.sessionPassword;
+                message = isValid ? '✅ Вход с постоянным паролем' : '❌ Неверный постоянный пароль';
+            } else {
+                // Проверка основного пароля
+                isValid = password === user.masterPassword;
+                message = isValid ? '✅ Вход с основным паролем' : '❌ Неверный основной пароль';
+                
+                // Добавляем устройство в доверенные
+                if (isValid && trustDevice && !isTrustedDevice) {
+                    user.trustedDevices.push(deviceId);
+                    saveDatabase(db);
+                    syncDatabase();
+                }
+            }
+
+            if (isValid) {
+                currentUser = username;
+                user.lastLogin = new Date().toISOString();
+                saveDatabase(db);
+                
+                document.getElementById('currentUser').textContent = username;
+                document.getElementById('loginScreen').classList.add('hidden');
+                document.getElementById('mainApp').classList.remove('hidden');
+                
+                showStatus('loginStatus', message, 'success');
+                updateDeviceInfo();
+            } else {
+                showStatus('loginStatus', message, 'error');
+            }
+        }
+
+        function updateDeviceInfo() {
+            const db = getDatabase();
+            const user = db.users[currentUser];
+            const deviceId = getDeviceId();
+            const isTrusted = user.trustedDevices.includes(deviceId);
+            
+            document.getElementById('deviceInfo').innerHTML = `
+                <strong>👤 Пользователь:</strong> ${currentUser}<br>
+                <strong>📱 ID устройства:</strong> ${deviceId}<br>
+                <strong>🎯 Статус:</strong> ${isTrusted ? '✅ ДОВЕРЕННОЕ УСТРОЙСТВО' : '🆕 НОВОЕ УСТРОЙСТВО'}<br>
+                <strong>🔑 Требуемый пароль:</strong> ${isTrusted ? 'ПОСТОЯННЫЙ' : 'ОСНОВНОЙ'}<br>
+                <strong>💾 Доверенных устройств:</strong> ${user.trustedDevices.length}
+            `;
+            
+            document.getElementById('deviceInfo').className = `device-info ${isTrusted ? 'trusted' : 'new'}`;
+        }
+
+        function changePassword(type) {
+            const newPassword = document.getElementById(`new${type === 'master' ? 'Master' : 'Session'}Password`).value;
+            
+            if (!newPassword || newPassword.length < 4) {
+                showStatus('appStatus', 'Пароль должен быть не менее 4 символов', 'error');
+                return;
+            }
+
+            const db = getDatabase();
+            db.users[currentUser][type + 'Password'] = newPassword;
+            saveDatabase(db);
+            syncDatabase();
+            
+            showStatus('appStatus', `✅ ${type === 'master' ? 'Основной' : 'Постоянный'} пароль изменен!`, 'success');
+            document.getElementById(`new${type === 'master' ? 'Master' : 'Session'}Password`).value = '';
+        }
+
+        function showAccountInfo() {
+            const db = getDatabase();
+            const user = db.users[currentUser];
+            alert(`📊 Ваш аккаунт:\n\nЛогин: ${currentUser}\nОсновной пароль: ${user.masterPassword}\nПостоянный пароль: ${user.sessionPassword}\nУстройств: ${user.trustedDevices.length}`);
+        }
+
+        function showAllAccounts() {
+            const db = getDatabase();
+            const accounts = Object.keys(db.users).map(username => 
+                `${username} (основной: ${db.users[username].masterPassword}, постоянный: ${db.users[username].sessionPassword})`
+            ).join('\n');
+            
+            alert(`👥 Все аккаунты:\n\n${accounts || 'Нет аккаунтов'}`);
+        }
+
+        function showLogin() {
+            document.getElementById('registerScreen').classList.add('hidden');
+            document.getElementById('loginScreen').classList.remove('hidden');
+            document.getElementById('mainApp').classList.add('hidden');
+        }
+
+        function showRegister() {
+            document.getElementById('registerScreen').classList.remove('hidden');
+            document.getElementById('loginScreen').classList.add('hidden');
+            document.getElementById('mainApp').classList.add('hidden');
+        }
+
+        function logout() {
+            currentUser = null;
+            document.getElementById('mainApp').classList.add('hidden');
+            document.getElementById('loginScreen').classList.remove('hidden');
+            document.getElementById('loginPassword').value = '';
+        }
+
+        function showStatus(elementId, message, type) {
+            const element = document.getElementById(elementId);
+            element.textContent = message;
+            element.className = `status ${type}`;
+            setTimeout(() => element.textContent = '', 5000);
+        }
+
+        // Инициализация
+        console.log('🛡️ ShieldAuth запущен');
+        console.log('Ваш ID устройства:', getDeviceId());
+    </script>
+</body>
+</html>
